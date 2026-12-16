@@ -94,6 +94,7 @@ const mockKitchenScale = {
   removing: false,
   mode: 'following' as const,
   unitSupported: true,
+  capture: jest.fn(),
   weighAgain: jest.fn(),
   markManual: jest.fn(),
   retry: jest.fn(),

@@ -152,13 +152,21 @@ describe('useKitchenScale', () => {
     expect(result.current.removing).toBe(true);
   });
 
-  it('locks on a settled weight, ignores later live readings, and weigh again resumes', async () => {
+  it('keeps following through settled indications, locks on capture, and weigh again resumes', async () => {
     useScaleStore.setState({ paired });
     const harnesses = installConnector();
     const { result, onQuantity } = setup();
     await settle(harnesses[0]);
 
+    act(() => harnesses[0].emit({ kind: 'live', grams: 177 }));
     act(() => harnesses[0].emit({ kind: 'settled', grams: 176 }));
+    expect(result.current.mode).toBe('following');
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(300);
+    });
+    expect(result.current.grams).toBe(177); // the display value, not the settle
+
+    act(() => result.current.capture());
     expect(result.current.mode).toBe('locked');
     onQuantity.mockClear();
 
@@ -167,7 +175,7 @@ describe('useKitchenScale', () => {
     });
     act(() => harnesses[0].emit({ kind: 'live', grams: 0 }));
     expect(onQuantity).not.toHaveBeenCalled();
-    expect(result.current.grams).toBe(176);
+    expect(result.current.grams).toBe(177);
 
     act(() => result.current.weighAgain());
     expect(result.current.mode).toBe('following');
@@ -176,6 +184,37 @@ describe('useKitchenScale', () => {
     });
     act(() => harnesses[0].emit({ kind: 'live', grams: 40 }));
     expect(onQuantity).toHaveBeenLastCalledWith(40);
+  });
+
+  it('follows again when the scale is tared after a weight was kept', async () => {
+    useScaleStore.setState({ paired });
+    const harnesses = installConnector();
+    const { result } = setup();
+    await settle(harnesses[0]);
+    const status = (tareActive: boolean): ScaleEvent => ({
+      kind: 'status',
+      tareActive,
+      displayUnit: 'g',
+    });
+
+    act(() => harnesses[0].emit(status(false)));
+    act(() => harnesses[0].emit({ kind: 'live', grams: 176 }));
+    act(() => result.current.capture());
+    // Status indications repeat while tared (e.g. when the reading settles or
+    // changes); only the press itself, the false to true edge, counts.
+    act(() => harnesses[0].emit(status(false)));
+    expect(result.current.mode).toBe('locked');
+    act(() => harnesses[0].emit(status(true)));
+    expect(result.current.mode).toBe('following');
+    expect(result.current.grams).toBeNull();
+
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(300); // let the live throttle window pass
+    });
+    act(() => harnesses[0].emit({ kind: 'live', grams: 40 }));
+    act(() => result.current.capture());
+    act(() => harnesses[0].emit(status(true)));
+    expect(result.current.mode).toBe('locked');
   });
 
   it('stops driving the field after a manual edit', async () => {

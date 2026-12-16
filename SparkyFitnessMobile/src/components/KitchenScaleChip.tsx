@@ -99,6 +99,11 @@ const KitchenScaleChip: React.FC<KitchenScaleChipProps> = ({ scale }) => {
           {t('kitchenScale.chip.locked', { defaultValue: 'Weight kept' })}
         </Text>
       )}
+      {scale.mode === 'following' &&
+        line(
+          t('kitchenScale.chip.capture', { defaultValue: 'Keep weight' }),
+          scale.capture
+        )}
       {scale.mode !== 'following' &&
         line(
           t('kitchenScale.chip.weighAgain', { defaultValue: 'Weigh again' }),

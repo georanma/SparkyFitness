@@ -10,6 +10,7 @@ const scale = (overrides: Partial<KitchenScale> = {}): KitchenScale => ({
   removing: false,
   mode: 'following',
   unitSupported: true,
+  capture: jest.fn(),
   weighAgain: jest.fn(),
   markManual: jest.fn(),
   retry: jest.fn(),
@@ -60,10 +61,22 @@ describe('KitchenScaleChip', () => {
     ).toBeTruthy();
   });
 
+  it('offers "Keep weight" while following a reading, and not before one', () => {
+    const following = scale({ grams: 176 });
+    const screen = render(<KitchenScaleChip scale={following} />);
+    fireEvent.press(screen.getByText('Keep weight'));
+    expect(following.capture).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Weigh again')).toBeNull();
+    expect(
+      render(<KitchenScaleChip scale={scale()} />).queryByText('Keep weight')
+    ).toBeNull();
+  });
+
   it('offers "Weigh again" when the weight is kept or after a manual edit', () => {
     const locked = scale({ grams: 176, mode: 'locked' });
     const screen = render(<KitchenScaleChip scale={locked} />);
     expect(screen.getByText('Weight kept')).toBeTruthy();
+    expect(screen.queryByText('Keep weight')).toBeNull();
     fireEvent.press(screen.getByText('Weigh again'));
     expect(locked.weighAgain).toHaveBeenCalledTimes(1);
 

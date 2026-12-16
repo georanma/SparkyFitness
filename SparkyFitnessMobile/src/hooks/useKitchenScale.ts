@@ -48,6 +48,8 @@ export interface KitchenScale {
   mode: FollowMode;
   /** False when the selected unit is not a mass, so the scale cannot drive the field. */
   unitSupported: boolean;
+  /** Freezes the quantity at the reading currently shown. */
+  capture: () => void;
   weighAgain: () => void;
   markManual: () => void;
   retry: () => void;
@@ -82,6 +84,7 @@ export function useKitchenScale({
     let close: (() => Promise<void>) | null = null;
     let pendingLive: number | null = null;
     let throttle: ReturnType<typeof setTimeout> | undefined;
+    let tareActive = false;
 
     const deliverLive = (): void => {
       if (pendingLive === null) return;
@@ -103,11 +106,12 @@ export function useKitchenScale({
             }, LIVE_THROTTLE_MS);
           }
           break;
-        case 'settled':
-          pendingLive = null; // a stale live reading must not overwrite the settle
-          dispatch({ type: 'settled', grams: event.grams });
+        case 'settled': // the user decides when to keep a weight; see `capture`
           break;
         case 'status':
+          // Status indications repeat while tared; the rising edge is the press.
+          if (event.tareActive && !tareActive) dispatch({ type: 'tare' });
+          tareActive = event.tareActive;
           break;
         case 'disconnected':
           if (autoRetries.current < MAX_AUTO_RETRIES) {
@@ -152,6 +156,7 @@ export function useKitchenScale({
     if (quantity !== null) onQuantityRef.current(quantity);
   }, [follow.grams, follow.mode, servingUnit, unitSupported]);
 
+  const capture = useCallback(() => dispatch({ type: 'capture' }), []);
   const weighAgain = useCallback(() => dispatch({ type: 'resume' }), []);
   const markManual = useCallback(() => dispatch({ type: 'manual' }), []);
   const retry = useCallback(() => {
@@ -171,6 +176,7 @@ export function useKitchenScale({
     removing: follow.negative,
     mode: follow.mode,
     unitSupported,
+    capture,
     weighAgain,
     markManual,
     retry,

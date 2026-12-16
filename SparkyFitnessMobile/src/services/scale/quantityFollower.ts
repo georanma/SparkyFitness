@@ -10,7 +10,8 @@ export interface FollowState {
 
 export type FollowAction =
   | { readonly type: 'live'; readonly grams: number }
-  | { readonly type: 'settled'; readonly grams: number }
+  | { readonly type: 'capture' }
+  | { readonly type: 'tare' }
   | { readonly type: 'manual' }
   | { readonly type: 'resume' };
 
@@ -42,11 +43,15 @@ export function followReducer(
         return state;
       }
       return reading('following', action.grams);
-    case 'settled':
-      return state.mode === 'following' &&
-        Math.abs(action.grams) >= MIN_WEIGHT_GRAMS
-        ? reading('locked', action.grams)
+    case 'capture':
+      // Freezes the reading on screen. The scale's own settled indications can
+      // differ by a gram from the display, so they never lock the quantity.
+      return state.mode === 'following' && state.grams !== null
+        ? { ...state, mode: 'locked' }
         : state;
+    case 'tare':
+      // Taring starts a new weighing: a kept weight no longer applies.
+      return state.mode === 'locked' ? INITIAL_FOLLOW_STATE : state;
     case 'manual':
       return { ...state, mode: 'manual' };
     case 'resume':

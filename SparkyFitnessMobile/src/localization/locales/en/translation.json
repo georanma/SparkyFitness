@@ -5327,6 +5327,7 @@
       "ready": "Scale ready. Place your food on it.",
       "grams": "{{grams}} g",
       "gramsRemoved": "{{grams}} g removed",
+      "capture": "Keep weight",
       "locked": "Weight kept",
       "weighAgain": "Weigh again",
       "pickWeightUnit": "Pick a weight unit (g, oz) to use the scale",
